@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>harness</title>
+<style>
+  body{margin:0;background:#222}
+  wc-chess-board{display:block;position:relative;width:400px;height:400px;margin:40px auto;background:#b58863}
+  .piece{position:absolute;width:50px;height:50px;font-size:34px;line-height:50px;text-align:center;color:#000;user-select:none}
+  .clocks{position:fixed;top:0;left:0;font:12px monospace;color:#fff}
+</style></head>
+<body>
+<wc-chess-board id="board-single" class="board"></wc-chess-board>
+<div class="clocks">
+  <div class="clock-bottom"></div>
+  <div class="clock-player-turn"></div>
+</div>
+<script>
+// modes: ?flip=1&color=b (black at bottom), ?nosq=1 (no square-XX classes),
+//        ?burst=1 (4 plies fast), default (white bottom, 1.e4 e5)
+const Q = new URLSearchParams(location.search);
+const FLIP = Q.has('flip');
+const NOSQ = Q.has('nosq');
+const USER = Q.get('color') || 'w';
+const b = document.getElementById('board-single');
+if (FLIP) b.classList.add('flipped');
+
+const back = ['r','n','b','q','k','b','n','r'];
+const glyph = {r:'\u265C',n:'\u265E',b:'\u265D',q:'\u265B',k:'\u265A',p:'\u265F'};
+const at = {};
+const botClock = document.querySelector('.clock-bottom');
+const turnClock = document.querySelector('.clock-player-turn');
+botClock.classList.add('clock-' + (USER === 'w' ? 'white' : 'black'));
+function setTurn(c) {
+  turnClock.className = 'clock-player-turn clock-' + (c === 'w' ? 'white' : 'black');
+}
+setTurn('w');
+
+function pos(f, rk) {
+  return FLIP
+    ? [(7 - f) * 50, rk * 50]
+    : [f * 50, (7 - rk) * 50];
+}
+function add(color, type, f, rk) {
+  const d = document.createElement('div');
+  d.className = 'piece ' + color + type + (NOSQ ? '' : ' square-' + (f + 1) + (rk + 1));
+  const [x, y] = pos(f, rk);
+  d.style.left = x + 'px';
+  d.style.top = y + 'px';
+  d.textContent = glyph[type];
+  b.appendChild(d);
+  at[f + ',' + rk] = d;
+}
+function mv(f1, rk1, f2, rk2) {
+  const el = at[f1 + ',' + rk1];
+  if (!el) return;
+  const mover = /\b[wb][pnbrqk]\b/.exec(el.className)[0][0];
+  const cap = at[f2 + ',' + rk2];
+  if (cap && cap !== el) { cap.remove(); delete at[f2 + ',' + rk2]; }
+  delete at[f1 + ',' + rk1];
+  at[f2 + ',' + rk2] = el;
+  if (!NOSQ) el.className = el.className.replace(/square-\d+/, 'square-' + (f2 + 1) + (rk2 + 1));
+  const [x, y] = pos(f2, rk2);
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  setTurn(mover === 'w' ? 'b' : 'w');
+}
+for (let f = 0; f < 8; f++) {
+  add('w', back[f], f, 0); add('w', 'p', f, 1);
+  add('b', 'p', f, 6); add('b', back[f], f, 7);
+}
+
+if (Q.has('burst')) {
+  const seq = [[4,1,4,3],[4,6,4,4],[6,0,5,2],[1,7,2,5]]; // e4 e5 Nf3 Nc6
+  seq.forEach((m, i) => setTimeout(() => mv(m[0], m[1], m[2], m[3]), 400 + i * 250));
+} else if (FLIP) {
+  setTimeout(() => mv(4, 1, 4, 3), 1800); // 1.e4, then black to move
+} else {
+  setTimeout(() => mv(4, 1, 4, 3), 1800); // e2e4
+  setTimeout(() => mv(4, 6, 4, 4), 3400); // e7e5
+}
+</script>
+</body>
+</html>
